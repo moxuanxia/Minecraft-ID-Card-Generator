@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minecraft · 玩家身份证生成器</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+@font-face{
+  font-family:'Mojang';
+  src:url('字体/MOJANG-ABC_1.0.0.ttf') format('truetype');
+  font-display:swap;
+}
+:root{
+  --primary:#0066cc;
+  --primary-dark:#004c99;
+  --ink:#14293d;
+  --sub:#5b6b7c;
+  --line:#e2e8f0;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+  background:linear-gradient(160deg,#e8f1fb 0%,#f7fbff 45%,#e4eefb 100%);
+  min-height:100vh;color:var(--ink);padding:26px 16px 52px;
+  -webkit-font-smoothing:antialiased;
+}
+h1{text-align:center;font-size:clamp(1.3rem,3vw,1.9rem);color:var(--primary);letter-spacing:1px;margin-bottom:6px;font-family:'Mojang',"Microsoft YaHei","PingFang SC",sans-serif;}
+.sub{text-align:center;font-size:13px;color:var(--sub);margin-bottom:26px;}
+
+.form-card{
+  max-width:780px;margin:0 auto;background:#fff;border-radius:16px;
+  padding:24px 26px 26px;box-shadow:0 8px 28px rgba(20,41,61,.10);
+  border:1px solid rgba(0,102,204,.07);
+}
+.form-card h2{font-size:16px;color:var(--primary);margin-bottom:18px;display:flex;align-items:center;gap:8px;font-weight:700;}
+.form-card h2::before{content:"";width:4px;height:16px;border-radius:2px;background:linear-gradient(180deg,var(--primary),var(--primary-dark));}
+
+.row{display:flex;gap:14px;margin-bottom:14px;flex-wrap:wrap;}
+.field{flex:1;min-width:180px;}
+.field label{display:block;font-size:13px;color:var(--sub);margin-bottom:6px;font-weight:500;}
+.field input[type=text],.field input[type=date]{
+  width:100%;padding:10px 12px;border:1px solid #d5dbe2;border-radius:9px;
+  font-size:14px;color:var(--ink);background:#fff;outline:none;font-family:inherit;
+  transition:border-color .2s,box-shadow .2s;
+}
+.field input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,102,204,.13);}
+.hint{font-size:11px;color:#8a93a0;margin-top:5px;line-height:1.45;}
+
+.uuid-row{display:flex;gap:8px;}
+.uuid-row input{flex:1;min-width:0;font-family:Consolas,Monaco,monospace!important;font-size:12.5px!important;letter-spacing:-.2px;}
+.mini-btn{
+  flex-shrink:0;padding:0 14px;border-radius:9px;cursor:pointer;font-size:13px;
+  font-family:inherit;border:1px solid #d5dbe2;background:#f5f8fc;color:var(--sub);transition:all .18s;
+}
+.mini-btn:hover{border-color:var(--primary);color:var(--primary);}
+.mini-btn:disabled{opacity:.6;cursor:wait;}
+
+.seg{display:flex;gap:5px;background:#f3f7fc;padding:4px;border-radius:10px;border:1px solid var(--line);}
+.seg button{
+  flex:1;border:none;background:transparent;cursor:pointer;padding:9px 4px;border-radius:7px;
+  font-size:13px;font-family:inherit;color:var(--sub);transition:all .2s;white-space:nowrap;
+}
+.seg button:hover{color:var(--primary);}
+.seg button.active{background:linear-gradient(135deg,var(--primary),#2a8ae8);color:#fff;box-shadow:0 2px 8px rgba(0,102,204,.28);}
+
+.cape-grid{
+  display:grid;grid-template-columns:repeat(6,1fr);gap:6px;
+  max-height:360px;overflow-y:auto;padding:2px 6px 2px 2px;
+}
+.cape-grid::-webkit-scrollbar{width:6px;}
+.cape-grid::-webkit-scrollbar-thumb{background:#d0dae6;border-radius:9px;}
+.cape-item{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px;
+  border-radius:8px;cursor:pointer;border:1px solid #e2e8f0;background:#f7fafd;
+  font-size:9.5px;font-family:inherit;color:var(--sub);transition:all .16s;
+  line-height:1.15;text-align:center;position:relative;
+}
+.cape-item:hover{border-color:var(--primary);color:var(--primary);transform:translateY(-1px);}
+.cape-item.active{
+  border-color:var(--primary);background:#eaf3fd;color:var(--primary);
+  font-weight:700;box-shadow:0 2px 8px rgba(0,102,204,.16);
+}
+.cape-item .check{
+  position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:50%;
+  background:var(--primary);color:#fff;font-size:9px;display:none;
+  align-items:center;justify-content:center;line-height:1;z-index:2;
+}
+.cape-item.active .check{display:flex;}
+
+.cape-img-box{
+  width: 40px; height: 64px; border-radius: 3px; overflow: hidden; position: relative;
+  background: #e2e8f0; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15), 0 1px 3px rgba(0,0,0,.16);
+}
+.cape-img-box img{
+  position: absolute; top: 0; left: -4px; width: 256px; height: 128px;
+  image-rendering: pixelated; max-width: none;
+}
+.cape-undisclosed{
+  background: linear-gradient(160deg,#cbd5e1,#94a3b8);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; color: #fff; font-weight: 700;
+}
+.cape-none{
+  background: linear-gradient(160deg,#eef2f7,#c9d3de);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; color: #8794a3; font-weight: 700; line-height: 1;
+}
+
+.avatar-row{display:flex;gap:14px;align-items:center;}
+.avatar-box{
+  width:76px;height:100px;flex-shrink:0;border-radius:8px;overflow:hidden;
+  border:1px dashed #cfd9e4;background:#f7fafd;display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:#9aa6b4;text-align:center;line-height:1.3;
+}
+.avatar-box img{width:100%;height:100%;object-fit:cover;display:block;}
+.avatar-btns{display:flex;flex-direction:column;gap:7px;flex:1;min-width:0;}
+.avatar-btns .mini-btn{width:100%;padding:10px 12px;font-size:13px;}
+
+.gen-btn{
+  width:100%;margin-top:18px;padding:14px;border:none;border-radius:11px;cursor:pointer;
+  font-size:16px;font-weight:700;font-family:inherit;letter-spacing:2px;color:#fff;
+  background:linear-gradient(135deg,var(--primary),#2a8ae8);
+  box-shadow:0 6px 18px rgba(0,102,204,.30);transition:transform .2s,box-shadow .2s,filter .2s;
+}
+.gen-btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,102,204,.38);filter:brightness(1.04);}
+.gen-btn:active{transform:translateY(0);}
+
+.modal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;}
+.modal.hidden{display:none;}
+.mask{position:absolute;inset:0;background:radial-gradient(circle at 30% 20%,rgba(24,72,140,.72),rgba(6,14,30,.92));backdrop-filter:blur(3px);}
+.box{
+  position:relative;z-index:1;width:100%;max-width:780px;background:#fff;border-radius:18px;
+  padding:22px 22px 16px;box-shadow:0 30px 70px rgba(0,0,0,.45);max-height:96vh;overflow-y:auto;
+  animation:pop .3s cubic-bezier(.2,.9,.3,1.12);
+}
+@keyframes pop{from{opacity:0;transform:translateY(18px) scale(.96);}to{opacity:1;transform:none;}}
+.box-x{
+  position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;
+  border:none;background:#f1f5fa;color:#7a8899;font-size:17px;line-height:1;cursor:pointer;transition:all .2s;
+}
+.box-x:hover{background:#e4eaf1;color:var(--ink);}
+.box-title{font-size:16px;font-weight:700;color:var(--primary);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.box-title::before{content:"";width:6px;height:6px;border-radius:50%;background:#4CAF50;box-shadow:0 0 8px rgba(76,175,80,.9);}
+
+.stage{display:flex;justify-content:center;overflow:hidden;position:relative;width:100%;}
+
+.id-card{
+  width:660px;height:418px;position:relative;flex-shrink:0;transform-origin:top center;
+  transition:transform .2s ease;cursor:pointer;font-family:"Microsoft YaHei",sans-serif;
+}
+.id-face{
+  position:absolute;inset:0;border-radius:14px;overflow:hidden;
+  box-shadow:0 12px 34px rgba(20,41,61,.24);transition:opacity .26s ease;
+}
+.id-front{
+  opacity:1;z-index:1;
+  color:#ffffff;
+  background-size: cover;
+  background-position: center;
+}
+.id-front::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.03) 0 2px,transparent 2px 9px);}
+.id-back{
+  opacity:0;z-index:2;pointer-events:none;
+  background-color:#0b2340;
+  background-size:cover;
+  background-position:center;
+  color:#fff;display:block;
+}
+.id-back::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:repeating-linear-gradient(-45deg,rgba(255,255,255,.05) 0 2px,transparent 2px 10px);}
+.id-card.flipped .id-front{opacity:0;pointer-events:none;}
+.id-card.flipped .id-back{opacity:1;pointer-events:auto;}
+
+.id-top{
+  position:relative;z-index:2;height:48px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 22px;color:#fff;font-size:16px;letter-spacing:.5px;background:rgba(0,0,0,0.4);
+  border-bottom: 1px solid rgba(255,255,255,0.15);
+  font-family:'Mojang',"Microsoft YaHei",sans-serif;
+}
+.id-no{font-family:Consolas,Monaco,monospace;font-size:15px;letter-spacing:1.2px;color:#a6ff00;}
+.id-bottom{
+  position:absolute;left:0;bottom:0;width:100%;height:32px;z-index:2;display:flex;align-items:center;justify-content:center;
+  font-size:12.5px;color:#fff;letter-spacing:.5px;background:rgba(0,0,0,0.4);
+  border-top: 1px solid rgba(255,255,255,0.15);
+}
+
+.id-main{position:relative;z-index:1;height:338px;display:flex;align-items:center;gap:22px;padding:0 26px;}
+.id-info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:8px;}
+
+.info-row{display:flex;align-items:center;gap:12px;min-width:0;height:42px;}
+.info-k{flex:0 0 92px;font-size:16px;color:rgba(255,255,255,0.7);letter-spacing:2px;font-weight:500;}
+.info-v{
+  flex:1;min-width:0;font-size:19px;font-weight:700;color:#ffffff;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  display:flex;align-items:center;gap:6px;
+}
+.info-v.mono{font-family:Consolas,Monaco,monospace;font-size:15px;font-weight:600;letter-spacing:-.2px;}
+
+.cape-list{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+.cape-thumb-box{
+  width: 25px; height: 40px; border-radius: 2px; overflow: hidden; position: relative;
+  background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2);
+}
+.cape-thumb-box img{
+  position: absolute; top: 0; left: -2.5px; width: 160px; height: 80px;
+  image-rendering: pixelated; max-width: none;
+}
+
+.id-photo{
+  width:140px;height:186px;flex-shrink:0;border-radius:9px;overflow:hidden;
+  border:2px solid rgba(255,255,255,0.8);background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.4);
+  align-self:flex-start;margin-top:16px;position:relative;display:flex;align-items:center;justify-content:center;
+}
+.id-photo img{width:100%;height:100%;object-fit:cover;display:none;}
+.id-photo img.show{display:block;}
+.photo-ph{font-size:13px;color:#9aa6b4;text-align:center;line-height:1.5;letter-spacing:1px;}
+
+.back-main{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  padding:20px 24px 168px;
+}
+.back-logo{
+  max-width:480px;max-height:220px;width:auto;height:auto;
+  object-fit:contain;
+  filter:drop-shadow(0 8px 22px rgba(0,0,0,.42));
+}
+.back-note{
+  position:absolute;
+  left:26px;right:130px;bottom:36px;z-index:1;
+  font-size:12.5px;line-height:1.8;
+  color:rgba(255,255,255,.95);
+  text-align:left;
+  text-shadow:0 1px 4px rgba(0,0,0,.35);
+}
+.back-note p{margin:0 0 2px;}
+.back-note p:last-child{margin-bottom:0;}
+.back-qr{
+  position:absolute;right:20px;bottom:16px;z-index:2;
+}
+.back-qr .qr-wrap{width:84px;height:84px;padding:5px;border-radius:8px;}
+
+.qr-wrap{background:#fff;box-shadow:0 3px 12px rgba(0,0,0,.22);}
+.qr-wrap svg,.qr-wrap img{display:block;width:100%;height:100%;}
+
+.actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;}
+.actions button{
+  flex:1 1 90px;padding:11px 8px;border-radius:10px;cursor:pointer;font-size:13.5px;
+  font-family:inherit;font-weight:500;border:1px solid var(--line);background:#f5f8fc;color:var(--sub);
+  transition:all .18s;white-space:nowrap;
+}
+.actions button:hover{background:#eaf3fd;color:var(--primary);border-color:var(--primary);}
+.actions button.primary{background:linear-gradient(135deg,var(--primary),#2a8ae8);color:#fff;border:none;box-shadow:0 4px 12px rgba(0,102,204,.28);}
+.actions button.primary:hover{filter:brightness(1.07);color:#fff;}
+.actions button:disabled{opacity:.6;cursor:wait;}
+.box-hint{text-align:center;font-size:11.5px;color:#8a93a0;margin-top:11px;}
+
+.crop-box{
+  position:relative;z-index:1;width:100%;max-width:380px;background:#fff;border-radius:18px;
+  padding:20px;box-shadow:0 30px 70px rgba(0,0,0,.45);
+  animation:pop .3s cubic-bezier(.2,.9,.3,1.12);
+}
+.crop-stage{display:flex;justify-content:center;background:#0d1626;border-radius:12px;overflow:hidden;padding:0;}
+#cropCanvas{display:block;width:100%;max-width:300px;height:auto;cursor:grab;touch-action:none;background:#fff;}
+#cropCanvas:active{cursor:grabbing;}
+.crop-controls{margin-top:14px;}
+.crop-controls label{font-size:12.5px;color:var(--sub);display:block;margin-bottom:6px;}
+#cropZoom{width:100%;height:5px;border-radius:99px;-webkit-appearance:none;appearance:none;background:#e2e8f0;outline:none;cursor:pointer;}
+#cropZoom::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;background:var(--primary);border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.25);cursor:pointer;}
+#cropZoom::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--primary);border:2px solid #fff;cursor:pointer;}
+.crop-actions{display:flex;gap:10px;margin-top:16px;}
+.crop-actions button{flex:1;padding:11px;border-radius:10px;font-size:14px;font-family:inherit;cursor:pointer;border:1px solid var(--line);background:#f5f8fc;color:var(--sub);transition:all .18s;}
+.crop-actions button:hover{background:#eaf3fd;color:var(--primary);}
+.crop-actions button.primary{background:linear-gradient(135deg,var(--primary),#2a8ae8);color:#fff;border:none;}
+.crop-actions button.primary:hover{filter:brightness(1.07);}
+.crop-hint{font-size:11px;color:#8a93a0;text-align:center;margin-top:9px;}
+
+#printArea{display:none;}
+@media print{
+  body{background:#fff!important;padding:0!important;}
+  body>*:not(#printArea){display:none!important;}
+  #printArea{display:block!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  #printArea .id-card{position:relative!important;width:660px!important;height:auto!important;transform:none!important;cursor:default;margin:0 auto 16px!important;page-break-inside:avoid;}
+  #printArea .id-face{position:relative!important;inset:auto!important;width:660px!important;height:418px!important;opacity:1!important;pointer-events:auto!important;box-shadow:none!important;border-radius:10px!important;margin-bottom:14px;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  @page{size:A4 portrait;margin:10mm;}
+}
+@media (max-width:780px){
+  .cape-grid{grid-template-columns:repeat(4,1fr);}
+  .form-card{padding:20px 16px;}
+  .box{padding:18px 14px 14px;}
+  .back-main{padding:14px 18px 150px;}
+  .back-logo{max-width:300px;max-height:160px;}
+  .back-note{left:18px;right:96px;bottom:28px;font-size:11px;}
+  .back-qr .qr-wrap{width:66px;height:66px;}
+}
+</style>
+</head>
+<body>
+
+<h1>Minecraft · 玩家身份证生成器</h1>
+<p class="sub">Minecraft Java Edition · 所有信息由玩家自行填写 · 仅供娱乐 · 与 Mojang Studios 无关</p>
+
+<div class="form-card">
+  <h2>信息填写</h2>
+
+  <!-- 正版档案查询 -->
+  <div class="row" style="margin-bottom:16px;">
+    <div class="field">
+      <label>正版档案查询（自动填充）</label>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="lookupName" placeholder="输入正版玩家名称，如 jeb_" style="flex:1; padding:10px 12px; border:1px solid #d5dbe2; border-radius:9px; font-size:14px; font-family:inherit; outline:none;">
+        <button type="button" class="mini-btn" id="lookupBtn" style="padding:0 18px;">查询并填充</button>
+      </div>
+      <div class="hint">通过 Mojang 公开接口获取 UUID、皮肤模型与披风纹理，披风会自动匹配并选中</div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="pName">玩家名称</label>
+      <input type="text" id="pName" placeholder="请输入玩家 ID（最多 16 字）" maxlength="16">
+    </div>
+    <div class="field">
+      <label for="issueDate">签发日期</label>
+      <input type="date" id="issueDate">
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="pUuid">玩家 UUID</label>
+      <div class="uuid-row">
+        <input type="text" id="pUuid" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" maxlength="36" spellcheck="false">
+        <button type="button" class="mini-btn" id="uuidGen">随机生成</button>
+      </div>
+      <div class="hint">留空时将自动生成一个随机 UUID</div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label>皮肤模型</label>
+      <div class="seg" id="modelSeg">
+        <button type="button" class="active" data-model="steve">Steve 经典（4px 手臂）</button>
+        <button type="button" data-model="alex">Alex 纤细（3px 手臂）</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label>披风（Java 版纹理 · 可多选）</label>
+      <div class="cape-grid" id="capeGrid"></div>
+      <div class="hint" id="capeHint">点击披风进行多选，选中的披风会显示在证件上</div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label>玩家头像（支持裁剪）</label>
+      <div class="avatar-row">
+        <div class="avatar-box" id="avatarBox"><span>暂无<br>头像</span></div>
+        <div class="avatar-btns">
+          <button type="button" class="mini-btn" id="avatarUploadBtn">上传并裁剪头像</button>
+          <button type="button" class="mini-btn" id="avatarClearBtn">清除头像</button>
+        </div>
+      </div>
+      <input type="file" id="avatarFile" accept="image/*" hidden>
+      <div class="hint">上传后自动提取主色调，生成专属几何色块背景。</div>
+    </div>
+  </div>
+
+  <button class="gen-btn" id="genBtn">生 成 身 份 证</button>
+</div>
+
+<!-- 身份证弹窗 -->
+<div class="modal hidden" id="modal">
+  <div class="mask" id="mask"></div>
+  <div class="box">
+    <button class="box-x" id="closeBtn">×</button>
+    <div class="box-title">身份证生成成功</div>
+
+    <div class="stage" id="stage">
+      <div class="id-card" id="idCard">
+
+        <div class="id-face id-front">
+          <div class="id-top">
+            <span>MINECRAFT 档案卡片</span>
+            <span class="id-no" id="vNo">MC00000000</span>
+          </div>
+
+          <div class="id-main">
+            <div class="id-info">
+              <div class="info-row"><span class="info-k">姓　名</span><span class="info-v" id="vName">—</span></div>
+              <div class="info-row"><span class="info-k">皮肤模型</span><span class="info-v" id="vModel">—</span></div>
+              <div class="info-row"><span class="info-k">披　风</span><span class="info-v" id="vCape">—</span></div>
+              <div class="info-row"><span class="info-k">签发日期</span><span class="info-v" id="vDate">—</span></div>
+              <div class="info-row"><span class="info-k">证件编号</span><span class="info-v mono" id="vCardNo">—</span></div>
+              <div class="info-row"><span class="info-k">UUID</span><span class="info-v mono" id="vUuid">—</span></div>
+            </div>
+
+            <div class="id-photo">
+              <img id="vPhoto" alt="玩家头像">
+              <span class="photo-ph" id="vPhotoPh">暂无<br>头像</span>
+            </div>
+          </div>
+
+          <div class="id-bottom">本证仅供娱乐 · 不具备任何真实效力 · 与 Mojang Studios 无关</div>
+        </div>
+
+        <div class="id-face id-back">
+          <div class="back-main">
+            <img class="back-logo" src="minecraft_byxiamoxuan.png" alt="Minecraft">
+          </div>
+          <div class="back-note">
+            <p>本证由玩家自行制作，仅供娱乐，不具备任何真实效力。</p>
+            <p>本证与 Mojang Studios、Microsoft 及其关联公司无关，未获其认可或授权。</p>
+            <p>Minecraft 为 Mojang Studios 的商标。</p>
+          </div>
+          <div class="back-qr">
+            <div class="qr-wrap" id="qrBox"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="flipBtn">翻面</button>
+      <button id="dlBtn">下载 PNG</button>
+      <button id="printBtn">打印</button>
+      <button class="primary" id="doneBtn">完成</button>
+    </div>
+    <div class="box-hint">点击身份证可翻面 · 下载 / 打印均含正反两面</div>
+  </div>
+</div>
+
+<!-- 头像裁剪弹窗 -->
+<div class="modal hidden" id="cropModal">
+  <div class="mask" id="cropMask"></div>
+  <div class="crop-box">
+    <div class="box-title" style="margin-bottom:12px">裁剪头像（3:4 竖版）</div>
+    <div class="crop-stage">
+      <canvas id="cropCanvas" width="600" height="800"></canvas>
+    </div>
+    <div class="crop-controls">
+      <label>缩放</label>
+      <input type="range" id="cropZoom" min="0" max="100" value="0">
+    </div>
+    <div class="crop-actions">
+      <button id="cropCancel">取消</button>
+      <button class="primary" id="cropOk">确认裁剪</button>
+    </div>
+    <div class="crop-hint">按住图片拖动位置 · 拖动滑块缩放</div>
+  </div>
+</div>
+
+<div id="printArea"></div>
+
+<script>
+/* ============================================================
+ *  0. 字体预加载
+ * ============================================================ */
+try{
+  if(document.fonts && document.fonts.load){
+    document.fonts.load('16px "Mojang"').catch(function(){});
+    document.fonts.load('700 16px "Mojang"').catch(function(){});
+  }
+}catch(e){}
+
+/* ============================================================
+ *  1. 披风数据
+ * ============================================================ */
+const CAPES = [
+  { key:'15th_anniversary', name:'15周年披风', file:'15th_anniversary.png' },
+  { key:'4j_studios', name:'4J Studios', file:'4j_studios.png' },
+  { key:'amethyst', name:'紫水晶披风', file:'amethyst.png' },
+  { key:'aurora', name:'极光披风', file:'aurora.png' },
+  { key:'bacon', name:'培根披风', file:'bacon.png' },
+  { key:'birthday', name:'生日披风', file:'birthday.png' },
+  { key:'blueprint', name:'蓝图披风', file:'blueprint.png' },
+  { key:'builder', name:'建筑师披风', file:'builder.png' },
+  { key:'cheapsh0t', name:'Cheapsh0t', file:'cheapsh0t.png' },
+  { key:'cherry_blossom', name:'樱花披风', file:'cherry_blossom.png' },
+  { key:'chinese_translator', name:'中文翻译者', file:'chinese_translator.png' },
+  { key:'cloudy_climb', name:'云端攀登披风', file:'cloudy_climb.png' },
+  { key:'cobalt', name:'钴蓝披风', file:'cobalt.png' },
+  { key:'common', name:'普通披风', file:'common.png' },
+  { key:'copper', name:'铜披风', file:'copper.png' },
+  { key:'corrupted_creeper', name:'腐化苦力怕', file:'corrupted_creeper.png' },
+  { key:'cow_crusader', name:'奶牛十字军', file:'cow_crusader.png' },
+  { key:'crafter', name:'合成器披风', file:'crafter.png' },
+  { key:'dannybstyle', name:'DannyBstyle', file:'dannybstyle.png' },
+  { key:'downpour', name:'倾盆大雨披风', file:'downpour.png' },
+  { key:'fauna_faire', name:'动物集市披风', file:'fauna_faire.png' },
+  { key:'followers', name:'追随者披风', file:'followers.png' },
+  { key:'founders', name:'奠基者披风', file:'founders.png' },
+  { key:'gift_wrap', name:'礼物包装披风', file:'gift_wrap.png' },
+  { key:'glow', name:'发光披风', file:'glow.png' },
+  { key:'hammer', name:'锤子披风', file:'hammer.png' },
+  { key:'hero', name:'英雄披风', file:'hero.png' },
+  { key:'hero_mcd2', name:'英雄（MCD）', file:'hero_mcd2.png' },
+  { key:'home', name:'家园披风', file:'home.png' },
+  { key:'iceologer', name:'冰术师披风', file:'iceologer.png' },
+  { key:'iron_golem', name:'铁傀儡披风', file:'iron_golem.png' },
+  { key:'julianclark', name:'JulianClark', file:'julianclark.png' },
+  { key:'luminous_night', name:'夜光披风', file:'luminous_night.png' },
+  { key:'mapmaker', name:'制图师披风', file:'mapmaker.png' },
+  { key:'mcc_15th_year', name:'MCC 15周年', file:'mcc_15th_year.png' },
+  { key:'menace', name:'威胁披风', file:'menace.png' },
+  { key:'microsoft_xbox_360', name:'Xbox 360', file:'microsoft_xbox_360.png' },
+  { key:'migrator', name:'迁移披风', file:'migrator.png' },
+  { key:'millionth_customer', name:'第百万名顾客', file:'millionth_customer.png' },
+  { key:'minecon_2011', name:'MINECON 2011', file:'minecon_2011.png' },
+  { key:'minecon_2012', name:'MINECON 2012', file:'minecon_2012.png' },
+  { key:'minecon_2013', name:'MINECON 2013', file:'minecon_2013.png' },
+  { key:'minecon_2015', name:'MINECON 2015', file:'minecon_2015.png' },
+  { key:'minecon_2016', name:'MINECON 2016', file:'minecon_2016.png' },
+  { key:'minecraft_experience', name:'MC体验披风', file:'minecraft_experience.png' },
+  { key:'moderator', name:'版主披风', file:'moderator.png' },
+  { key:'mojang', name:'Mojang 披风', file:'mojang.png' },
+  { key:'mojang_classic', name:'Mojang 经典', file:'mojang_classic.png' },
+  { key:'mojang_mcd2', name:'Mojang（MCD）', file:'mojang_mcd2.png' },
+  { key:'mojang_office', name:'Mojang 办公室', file:'mojang_office.png' },
+  { key:'mojang_studios', name:'Mojang Studios', file:'mojang_studios.png' },
+  { key:'moonlight_trail', name:'月光小径披风', file:'moonlight_trail.png' },
+  { key:'mrmessiah', name:'MrMessiah', file:'mrmessiah.png' },
+  { key:'mystery', name:'神秘披风', file:'mystery.png' },
+  { key:'ominous', name:'不祥披风', file:'ominous.png' },
+  { key:'oxeye', name:'滨菊披风', file:'oxeye.png' },
+  { key:'pan', name:'泛性恋骄傲', file:'pan.png' },
+  { key:'phantom', name:'幻翼披风', file:'phantom.png' },
+  { key:'prism', name:'棱镜披风', file:'prism.png' },
+  { key:'prismarine', name:'海晶石披风', file:'prismarine.png' },
+  { key:'progress_pride', name:'进步骄傲', file:'progress_pride.png' },
+  { key:'purple_heart', name:'紫心披风', file:'purple_heart.png' },
+  { key:'red_royal', name:'红色皇家披风', file:'red_royal.png' },
+  { key:'scrolls_champion', name:'卷轴冠军', file:'scrolls_champion.png' },
+  { key:'sinister', name:'邪恶披风', file:'sinister.png' },
+  { key:'slice_slayer', name:'斩击杀手', file:'slice_slayer.png' },
+  { key:'soul', name:'灵魂披风', file:'soul.png' },
+  { key:'special', name:'特殊披风', file:'special.png' },
+  { key:'translator', name:'翻译者披风', file:'translator.png' },
+  { key:'turtle', name:'海龟披风', file:'turtle.png' },
+  { key:'turtle_shell', name:'海龟壳披风', file:'turtle_shell.png' },
+  { key:'twisted', name:'扭曲披风', file:'twisted.png' },
+  { key:'valentine', name:'情人节披风', file:'valentine.png' },
+  { key:'vanilla', name:'原版披风', file:'vanilla.png' },
+  { key:'year1', name:'第一年披风', file:'year1.png' },
+  { key:'yearn', name:'渴望披风', file:'yearn.png' },
+  { key:'zombie_horse', name:'僵尸马披风', file:'zombie_horse.png' }
+];
+
+const UNDISCLOSED_KEY = '__undisclosed__';
+const NO_CAPE_KEY     = '__nocape__';
+const CAPE_FOLDER = '披风纹理/';
+const MC_LOGO_SRC = 'minecraft_byxiamoxuan.png';
+
+/* ============================================================
+ *  2. 工具函数
+ * ============================================================ */
+function pad2(n){ return String(n).padStart(2,'0'); }
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+function cnDate(str){ const p=(str||'').split('-'); if(p.length!==3) return str||''; return p[0]+'年'+Number(p[1])+'月'+Number(p[2])+'日'; }
+function hashSeed(str){ let h=2166136261>>>0; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; }
+function genUUID(){ if(window.crypto&&typeof crypto.randomUUID==='function'){ try{ return crypto.randomUUID(); }catch(e){} } return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){ const r=Math.random()*16|0; const v=c==='x'?r:(r&0x3|0x8); return v.toString(16); }); }
+function setText(id,val){ const el=document.getElementById(id); if(el) el.textContent=val; }
+
+function capeLabel(key){
+  if(key===UNDISCLOSED_KEY) return '不便透露';
+  if(key===NO_CAPE_KEY) return '无披风';
+  const c=CAPES.find(function(x){return x.key===key;});
+  return c?c.name:'';
+}
+function capeDisplayText(keys){
+  if(!keys||!keys.length) return '未选择';
+  if(keys.indexOf(UNDISCLOSED_KEY)!==-1) return '不便透露';
+  if(keys.indexOf(NO_CAPE_KEY)!==-1) return '无披风';
+  return keys.map(capeLabel).filter(Boolean).join('、');
+}
+
+function loadImg(src){ return new Promise(function(resolve){ if(!src)return resolve(null); const img=new Image(); let done=false; function finish(v){ if(!done){ done=true; resolve(v); } } img.onload=function(){finish(img);}; img.onerror=function(){finish(null);}; setTimeout(function(){finish(null);},8000); img.src=src; }); }
+
+/* ============================================================
+ *  3. 披风像素指纹匹配
+ * ============================================================ */
+const capeSigCache = new Map();      // capeKey -> signature
+const capeSigReverse = new Map();    // signature -> [capeKey...]
+let capeSigBuilding = null;
+
+async function getCapeSignature(img) {
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 32;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, 64, 32);
+  try { ctx.drawImage(img, 0, 0); } catch(e) { return 0; }
+  const data = ctx.getImageData(0, 0, 10, 16).data;
+  let hash = 2166136261 >>> 0;
+  for (let i = 0; i < data.length; i++) {
+    hash ^= data[i];
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return hash;
+}
+
+async function buildCapeSignatureMap() {
+  if (capeSigBuilding) return capeSigBuilding;
+  capeSigBuilding = (async () => {
+    const tasks = CAPES.map(async (cape) => {
+      if (capeSigCache.has(cape.key)) return;
+      const img = await loadImg(CAPE_FOLDER + cape.file);
+      if (!img) return;
+      const sig = await getCapeSignature(img);
+      capeSigCache.set(cape.key, sig);
+      if (!capeSigReverse.has(sig)) capeSigReverse.set(sig, []);
+      capeSigReverse.get(sig).push(cape.key);
+    });
+    await Promise.all(tasks);
+  })();
+  return capeSigBuilding;
+}
+
+async function identifyCape(capeBase64) {
+  const img = await loadImg(capeBase64);
+  if (!img) return null;
+  const remoteSig = await getCapeSignature(img);
+  if (capeSigReverse.has(remoteSig)) return capeSigReverse.get(remoteSig)[0];
+  await buildCapeSignatureMap();
+  if (capeSigReverse.has(remoteSig)) return capeSigReverse.get(remoteSig)[0];
+  return null;
+}
+
+// 页面空闲时后台构建映射
+setTimeout(function(){ buildCapeSignatureMap(); }, 1200);
+
+/* ============================================================
+ *  4. 核心：主色调提取与卡牌几何背景生成
+ * ============================================================ */
+function extractColorFromImage(img) {
+    if (!img || !img.width) return null;
+    const canvas = document.createElement('canvas');
+    const size = 64; canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, size, size);
+    let data;
+    try { data = ctx.getImageData(0, 0, size, size).data; } catch(e) { return null; }
+
+    let colorCounts = {}, maxCount = 0, dominantColor = null;
+    for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i+1], b = data[i+2], a = data[i+3];
+        if (a < 128) continue;
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        if (brightness > 230 || brightness < 25) continue;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        if (max === 0 || (max - min) / max < 0.15) continue;
+
+        const qr = Math.round(r / 16) * 16, qg = Math.round(g / 16) * 16, qb = Math.round(b / 16) * 16;
+        const key = `${qr},${qg},${qb}`;
+        colorCounts[key] = (colorCounts[key] || 0) + 1;
+        if (colorCounts[key] > maxCount) { maxCount = colorCounts[key]; dominantColor = { r: qr, g: qg, b: qb }; }
+    }
+    return dominantColor;
+}
+
+function getPalette(rgb) {
+    let h, s = 70, l = 50;
+    if (rgb) {
+        const r = rgb.r / 255, g = rgb.g / 255, b = rgb.b / 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        l = (max + min) / 2;
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+            case g: h = (b - r) / d + 2; break;
+            case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+        h = Math.round(h * 360); s = Math.round(s * 100);
+    } else {
+        h = 170; s = 80;
+    }
+    s = Math.min(Math.max(s, 40), 90);
+
+    return {
+        base: `hsl(${h}, ${s}%, 12%)`,
+        dark: `hsl(${h}, ${s}%, 20%)`,
+        primary: `hsl(${h}, ${s}%, 35%)`,
+        accent: `hsl(${h}, ${s}%, 50%)`,
+        light: `hsl(${h}, 80%, 70%)`
+    };
+}
+
+function generateCardBackground(palette) {
+    const cv = document.createElement('canvas');
+    const w = 660, h = 418;
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+
+    ctx.fillStyle = palette.base;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = palette.dark;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.4);
+    ctx.lineTo(w * 0.8, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = palette.primary;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.2, 0);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w, h * 0.8);
+    ctx.lineTo(w * 0.6, h * 0.8);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = palette.accent;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.75, 0);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w, h * 0.35);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = palette.dark;
+    ctx.fillRect(w * 0.85, h * 0.5, 40, 40);
+    ctx.fillRect(w * 0.15, h * 0.15, 60, 20);
+
+    ctx.strokeStyle = palette.light;
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'miter';
+
+    ctx.beginPath();
+    ctx.moveTo(w * 0.05, h * 0.2);
+    ctx.lineTo(w * 0.15, h * 0.2);
+    ctx.lineTo(w * 0.25, h * 0.35);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(w * 0.1, h * 0.85);
+    ctx.lineTo(w * 0.25, h * 0.85);
+    ctx.lineTo(w * 0.35, h * 0.95);
+    ctx.stroke();
+
+    ctx.strokeStyle = palette.light;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.6;
+    for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w * 0.7 + i * 15, h);
+        ctx.lineTo(w, h * 0.6 + i * 15);
+        ctx.stroke();
+    }
+    ctx.globalAlpha = 1.0;
+
+    return cv.toDataURL('image/jpeg', 0.9);
+}
+
+/* ============================================================
+ *  5. 状态与初始化
+ * ============================================================ */
+let state = {
+    model:'steve',
+    capes:new Set(),
+    avatar:'',
+    bgImage: null
+};
+let lastCard = null;
+
+const nameInput  = document.getElementById('pName');
+const uuidInput  = document.getElementById('pUuid');
+const dateInput  = document.getElementById('issueDate');
+const capeGridEl = document.getElementById('capeGrid');
+const capeHintEl = document.getElementById('capeHint');
+const avatarBox  = document.getElementById('avatarBox');
+const avatarFile = document.getElementById('avatarFile');
+const frontFace  = document.querySelector('.id-front');
+const backFace   = document.querySelector('.id-back');
+
+dateInput.value = todayStr();
+
+function applyDefaultBg() {
+    const pal = getPalette(null);
+    state.bgImage = generateCardBackground(pal);
+    frontFace.style.backgroundImage = `url(${state.bgImage})`;
+    if (backFace) backFace.style.backgroundImage = `url(${state.bgImage})`;
+}
+
+function renderCapeGrid(){
+  const undisclosedActive = state.capes.has(UNDISCLOSED_KEY);
+  const noCapeActive = state.capes.has(NO_CAPE_KEY);
+
+  let html = CAPES.map(function(c){
+    const active = state.capes.has(c.key);
+    return '<button type="button" class="cape-item'+(active?' active':'')+'" data-cape="'+c.key+'" title="'+c.name+'">'+
+           '<span class="check">✓</span>'+
+           '<div class="cape-img-box"><img src="'+CAPE_FOLDER+c.file+'" alt="'+c.name+'" loading="lazy"></div>'+
+           '</button>';
+  }).join('');
+
+  html += '<button type="button" class="cape-item'+(noCapeActive?' active':'')+'" data-cape="'+NO_CAPE_KEY+'" title="无披风">'+
+          '<span class="check">✓</span>'+
+          '<div class="cape-img-box cape-none">×</div>'+
+          '<span>无披风</span></button>';
+
+  html += '<button type="button" class="cape-item'+(undisclosedActive?' active':'')+'" data-cape="'+UNDISCLOSED_KEY+'" title="不便透露">'+
+          '<span class="check">✓</span>'+
+          '<div class="cape-img-box cape-undisclosed">?</div>'+
+          '<span>不便透露</span></button>';
+
+  capeGridEl.innerHTML = html;
+  updateCapeHint();
+}
+
+function updateCapeHint() {
+  const names = Array.from(state.capes).map(capeLabel).filter(Boolean);
+  capeHintEl.textContent = names.length ? ('已选：'+names.join('、')) : '点击披风进行多选，选中的披风会显示在证件上';
+}
+
+capeGridEl.addEventListener('click', function(e){
+  const btn = e.target.closest('.cape-item');
+  if(!btn) return;
+  const key = btn.dataset.cape;
+  if(key===UNDISCLOSED_KEY || key===NO_CAPE_KEY){
+    if(state.capes.has(key)) state.capes.delete(key);
+    else { state.capes.clear(); state.capes.add(key); }
+  } else {
+    state.capes.delete(UNDISCLOSED_KEY);
+    state.capes.delete(NO_CAPE_KEY);
+    if(state.capes.has(key)) state.capes.delete(key);
+    else state.capes.add(key);
+  }
+  renderCapeGrid();
+});
+
+document.getElementById('modelSeg').addEventListener('click', function(e){
+  const btn = e.target.closest('button'); if(!btn) return;
+  state.model = btn.dataset.model;
+  this.querySelectorAll('button').forEach(function(b){ b.classList.remove('active'); });
+  btn.classList.add('active');
+});
+
+document.getElementById('uuidGen').addEventListener('click', function(){ uuidInput.value = genUUID(); });
+
+/* ============================================================
+ *  6. 正版档案查询
+ * ============================================================ */
+async function lookupOfficial() {
+  const name = document.getElementById('lookupName').value.trim();
+  if (!name) { alert('请输入正版玩家名称'); return; }
+  const btn = document.getElementById('lookupBtn');
+  const oldText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '查询中…';
+
+  try {
+    const res = await fetch(`/api/lookup?username=${encodeURIComponent(name)}`);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || '查询失败');
+
+    // 填充姓名与 UUID
+    document.getElementById('pName').value = data.name;
+    document.getElementById('pUuid').value = data.uuid_formatted;
+
+    // 同步皮肤模型
+    state.model = data.model === 'slim' ? 'alex' : 'steve';
+    const seg = document.getElementById('modelSeg');
+    seg.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.model === state.model);
+    });
+
+    // 处理披风
+    let capeMsg = '无披风';
+    if (data.cape_base64) {
+      let matchedKey = null;
+      try {
+        matchedKey = await identifyCape(data.cape_base64);
+      } catch(e) { console.warn('披风识别失败', e); }
+
+      if (matchedKey) {
+        state.capes.clear();
+        state.capes.add(matchedKey);
+        renderCapeGrid();
+        const c = CAPES.find(x => x.key === matchedKey);
+        capeMsg = '已识别并选中：' + (c ? c.name : matchedKey);
+      } else {
+        state.capes.clear();
+        renderCapeGrid();
+        capeMsg = '披风纹理未在列表中，请手动选择';
+      }
+    } else {
+      state.capes.clear();
+      renderCapeGrid();
+    }
+
+    alert(`已填充：${data.name}\nUUID：${data.uuid_formatted}\n皮肤模型：${data.model === 'slim' ? 'Alex（纤细）' : 'Steve（经典）'}\n披风：${capeMsg}\n\n请选择头像后生成。`);
+  } catch (err) {
+    alert('查询失败：' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldText;
+  }
+}
+document.getElementById('lookupBtn').addEventListener('click', lookupOfficial);
+document.getElementById('lookupName').addEventListener('keydown', function(e){
+  if(e.key === 'Enter'){ e.preventDefault(); lookupOfficial(); }
+});
+
+/* ============================================================
+ *  7. 头像裁剪与颜色提取
+ * ============================================================ */
+const CROP_W=600, CROP_H=800;
+const cropCanvas = document.getElementById('cropCanvas');
+const cropZoom   = document.getElementById('cropZoom');
+const cropModal  = document.getElementById('cropModal');
+let crop = { img:null, scale:1, minScale:1, x:0, y:0 };
+let dragging=false, lastX=0, lastY=0;
+
+function renderAvatar(){
+  if(state.avatar) avatarBox.innerHTML='<img src="'+state.avatar+'" alt="头像">';
+  else avatarBox.innerHTML='<span>暂无<br>头像</span>';
+}
+
+function clampCrop(){
+  const iw=crop.img.width*crop.scale, ih=crop.img.height*crop.scale;
+  if(iw<=CROP_W) crop.x=(CROP_W-iw)/2; else crop.x=Math.min(0,Math.max(CROP_W-iw,crop.x));
+  if(ih<=CROP_H) crop.y=(CROP_H-ih)/2; else crop.y=Math.min(0,Math.max(CROP_H-ih,crop.y));
+}
+function drawCrop(){
+  const g=cropCanvas.getContext('2d');
+  g.clearRect(0,0,CROP_W,CROP_H);
+  g.fillStyle='#fff'; g.fillRect(0,0,CROP_W,CROP_H);
+  if(crop.img){ g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high'; g.drawImage(crop.img,crop.x,crop.y,crop.img.width*crop.scale,crop.img.height*crop.scale); }
+}
+function openCropper(dataUrl){
+  const img=new Image();
+  img.onload=function(){
+    crop.img=img;
+    const s=Math.max(CROP_W/img.width,CROP_H/img.height);
+    crop.minScale=s; crop.scale=s;
+    crop.x=(CROP_W-img.width*s)/2; crop.y=(CROP_H-img.height*s)/2;
+    cropZoom.value=0; drawCrop(); cropModal.classList.remove('hidden');
+  };
+  img.onerror=function(){ alert('图片读取失败，请换一张试试。'); };
+  img.src=dataUrl;
+}
+function closeCropper(){ cropModal.classList.add('hidden'); crop.img=null; }
+
+cropCanvas.addEventListener('pointerdown',function(e){ if(!crop.img)return; dragging=true; lastX=e.clientX; lastY=e.clientY; try{cropCanvas.setPointerCapture(e.pointerId);}catch(err){} });
+cropCanvas.addEventListener('pointermove',function(e){ if(!dragging||!crop.img)return; const rect=cropCanvas.getBoundingClientRect(); const kx=CROP_W/rect.width, ky=CROP_H/rect.height; crop.x+=(e.clientX-lastX)*kx; crop.y+=(e.clientY-lastY)*ky; lastX=e.clientX; lastY=e.clientY; clampCrop(); drawCrop(); });
+cropCanvas.addEventListener('pointerup',function(e){ dragging=false; try{cropCanvas.releasePointerCapture(e.pointerId);}catch(err){} });
+cropCanvas.addEventListener('pointercancel',function(){ dragging=false; });
+
+cropZoom.addEventListener('input',function(){ if(!crop.img)return; const t=parseFloat(this.value)/100; const ns=crop.minScale*(1+t*2); const cx=CROP_W/2, cy=CROP_H/2; const ix=(cx-crop.x)/crop.scale, iy=(cy-crop.y)/crop.scale; crop.scale=ns; crop.x=cx-ix*ns; crop.y=cy-iy*ns; clampCrop(); drawCrop(); });
+
+document.getElementById('cropOk').addEventListener('click',function(){
+  if(!crop.img)return;
+  const out=document.createElement('canvas'); out.width=300; out.height=400;
+  const g=out.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,300,400);
+  g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+  g.drawImage(cropCanvas,0,0,300,400);
+
+  state.avatar=out.toDataURL('image/jpeg',0.9);
+
+  const rgb = extractColorFromImage(out);
+  const pal = getPalette(rgb);
+  state.bgImage = generateCardBackground(pal);
+  frontFace.style.backgroundImage = `url(${state.bgImage})`;
+  if (backFace) backFace.style.backgroundImage = `url(${state.bgImage})`;
+
+  try{ localStorage.setItem('mcIdAvatar',state.avatar); }catch(e){}
+  renderAvatar(); closeCropper();
+});
+document.getElementById('cropCancel').addEventListener('click',closeCropper);
+document.getElementById('cropMask').addEventListener('click',closeCropper);
+
+document.getElementById('avatarUploadBtn').addEventListener('click',function(){ avatarFile.click(); });
+document.getElementById('avatarClearBtn').addEventListener('click',function(){
+    state.avatar='';
+    applyDefaultBg();
+    try{localStorage.removeItem('mcIdAvatar');}catch(e){}
+    renderAvatar();
+});
+avatarFile.addEventListener('change',function(){ const file=avatarFile.files&&avatarFile.files[0]; if(!file)return; const reader=new FileReader(); reader.onload=function(ev){ openCropper(ev.target.result); }; reader.readAsDataURL(file); avatarFile.value=''; });
+
+(function initApp(){
+    try{
+        const saved=localStorage.getItem('mcIdAvatar');
+        if(saved){
+            state.avatar=saved;
+            renderAvatar();
+            const img = new Image();
+            img.onload = function() {
+                const rgb = extractColorFromImage(img);
+                const pal = getPalette(rgb);
+                state.bgImage = generateCardBackground(pal);
+                frontFace.style.backgroundImage = `url(${state.bgImage})`;
+                if (backFace) backFace.style.backgroundImage = `url(${state.bgImage})`;
+            };
+            img.src = saved;
+        } else {
+            applyDefaultBg();
+        }
+    }catch(e){ applyDefaultBg(); }
+})();
+
+renderCapeGrid();
+
+/* ============================================================
+ *  8. 生成身份证
+ * ============================================================ */
+document.getElementById('genBtn').addEventListener('click',function(){
+  const name=(nameInput.value||'').trim();
+  if(!name){ alert('请先填写玩家名称。'); nameInput.focus(); return; }
+  let uuid=(uuidInput.value||'').trim();
+  if(!uuid){ uuid=genUUID(); uuidInput.value=uuid; }
+
+  const selectedCapeKeys = Array.from(state.capes);
+  const date = dateInput.value||todayStr();
+  const cardNo = 'MC'+String(hashSeed(uuid+'|'+name+'|'+date)%100000000).padStart(8,'0');
+
+  lastCard = {
+    name, uuid,
+    model: state.model,
+    modelName: state.model==='alex'?'Alex（纤细 3px）':'Steve（经典 4px）',
+    capeKeys: selectedCapeKeys,
+    date, cardNo,
+    avatar: state.avatar,
+    bgImage: state.bgImage
+  };
+
+  renderCard(lastCard);
+  document.getElementById('modal').classList.remove('hidden');
+  requestAnimationFrame(fitCard);
+});
+
+function renderCard(card){
+  setText('vNo',card.cardNo);
+  setText('vName',card.name);
+  setText('vUuid',card.uuid);
+  setText('vModel',card.modelName);
+  setText('vDate',cnDate(card.date));
+  setText('vCardNo',card.cardNo);
+
+  if (card.bgImage) {
+      frontFace.style.backgroundImage = `url(${card.bgImage})`;
+      if (backFace) backFace.style.backgroundImage = `url(${card.bgImage})`;
+  } else {
+      applyDefaultBg();
+  }
+
+  const capeCell=document.getElementById('vCape');
+  capeCell.innerHTML='';
+  const listEl=document.createElement('span'); listEl.className='cape-list';
+
+  if(!card.capeKeys.length){ listEl.textContent='未选择'; }
+  else if(card.capeKeys.indexOf(UNDISCLOSED_KEY)!==-1){ listEl.textContent='不便透露'; }
+  else if(card.capeKeys.indexOf(NO_CAPE_KEY)!==-1){ listEl.textContent='无披风'; }
+  else {
+    card.capeKeys.forEach(function(key){
+      const cape=CAPES.find(function(x){return x.key===key;});
+      if(!cape)return;
+      const box=document.createElement('div');
+      box.className='cape-thumb-box';
+      box.title=cape.name;
+      const img=document.createElement('img');
+      img.src=CAPE_FOLDER+cape.file;
+      img.alt=cape.name;
+      box.appendChild(img);
+      listEl.appendChild(box);
+    });
+  }
+  capeCell.appendChild(listEl);
+
+  const img=document.getElementById('vPhoto');
+  const ph=document.getElementById('vPhotoPh');
+  if(card.avatar){ img.src=card.avatar; img.classList.add('show'); ph.style.display='none'; }
+  else { img.removeAttribute('src'); img.classList.remove('show'); ph.style.display='block'; }
+
+  const qrLines=[
+    '【Minecraft 玩家身份证】',
+    '证件编号：'+card.cardNo,
+    '姓名：'+card.name,
+    'UUID：'+card.uuid,
+    '皮肤模型：'+card.modelName,
+    '披风：'+capeDisplayText(card.capeKeys),
+    '签发日期：'+cnDate(card.date),
+    '本证仅供娱乐，与 Mojang Studios 无关'
+  ];
+  document.getElementById('qrBox').innerHTML = makeQR(qrLines.join('\n'));
+  document.getElementById('idCard').classList.remove('flipped');
+}
+
+/* ============================================================
+ *  9. 二维码
+ * ============================================================ */
+function makeQR(text){
+  if(typeof qrcode==='function'){
+    try{ const qr=qrcode(0,'M'); qr.addData(text); qr.make(); return qr.createSvgTag(3,1); }catch(e){ console.warn('二维码生成失败：',e); }
+  }
+  return '<img src="'+fakeQR(text)+'" alt="二维码">';
+}
+function fakeQR(seed){
+  const n=25,cell=4,size=n*cell;
+  const cv=document.createElement('canvas'); cv.width=cv.height=size;
+  const g=cv.getContext('2d'); let s=hashSeed(seed)||1;
+  const rnd=function(){ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/4294967296; };
+  g.fillStyle='#fff'; g.fillRect(0,0,size,size); g.fillStyle='#000';
+  for(let y=0;y<n;y++){ for(let x=0;x<n;x++){ const f=(x<8&&y<8)||(x>=n-8&&y<8)||(x<8&&y>=n-8); if(f)continue; if(rnd()>0.5) g.fillRect(x*cell,y*cell,cell,cell); } }
+  function finder(ox,oy){ g.fillStyle='#000'; g.fillRect(ox*cell,oy*cell,7*cell,7*cell); g.fillStyle='#fff'; g.fillRect((ox+1)*cell,(oy+1)*cell,5*cell,5*cell); g.fillStyle='#000'; g.fillRect((ox+2)*cell,(oy+2)*cell,3*cell,3*cell); }
+  finder(0,0); finder(n-7,0); finder(0,n-7);
+  return cv.toDataURL();
+}
+
+/* ============================================================
+ *  10. 缩放 / 关闭 / 翻面
+ * ============================================================ */
+function fitCard(){
+  const stage=document.getElementById('stage'), card=document.getElementById('idCard');
+  if(!stage||!card)return;
+  const avail=stage.clientWidth||660;
+  const k=Math.min(1,avail/660);
+  card.style.transform='scale('+k+')';
+  stage.style.height=(418*k)+'px';
+}
+function closeModal(){ document.getElementById('modal').classList.add('hidden'); }
+document.getElementById('closeBtn').addEventListener('click',closeModal);
+document.getElementById('doneBtn').addEventListener('click',closeModal);
+document.getElementById('mask').addEventListener('click',closeModal);
+document.getElementById('idCard').addEventListener('click',function(){ this.classList.toggle('flipped'); });
+document.getElementById('flipBtn').addEventListener('click',function(e){ e.stopPropagation(); document.getElementById('idCard').classList.toggle('flipped'); });
+window.addEventListener('resize',fitCard);
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){ if(!cropModal.classList.contains('hidden')){ closeCropper(); return; } if(!document.getElementById('modal').classList.contains('hidden')) closeModal(); }
+});
+
+/* ============================================================
+ *  11. 导出 PNG
+ * ============================================================ */
+function roundRect(ctx,x,y,w,h,r){ r=Math.min(r,w/2,h/2); ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function fitText(ctx,text,maxW){ text=String(text==null?'':text); if(ctx.measureText(text).width<=maxW) return text; let t=text; while(t.length>1&&ctx.measureText(t+'…').width>maxW) t=t.slice(0,-1); return t+'…'; }
+function getQrImage(){ return new Promise(function(resolve){ const box=document.getElementById('qrBox'); const svg=box?box.querySelector('svg'):null; if(!svg)return resolve(null); try{ const clone=svg.cloneNode(true); clone.setAttribute('xmlns','http://www.w3.org/2000/svg'); const xml=new XMLSerializer().serializeToString(clone); const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml); loadImg(url).then(resolve); }catch(e){resolve(null);} }); }
+
+async function buildExportCanvas(card){
+  try{ if(document.fonts && document.fonts.ready){ await document.fonts.ready; } }catch(e){}
+
+  const S=3, W=660, H=418, GAP=26, PAD=26;
+  const cv=document.createElement('canvas'); cv.width=(W+PAD*2)*S; cv.height=(H*2+GAP+PAD*2)*S;
+  const ctx=cv.getContext('2d'); ctx.fillStyle='#f4f8fd'; ctx.fillRect(0,0,cv.width,cv.height);
+
+  const avatarImg=await loadImg(card.avatar);
+  const bgImg = await loadImg(card.bgImage);
+  const mcLogo = await loadImg(MC_LOGO_SRC);
+
+  let capeImgs=[];
+  if(card.capeKeys.length && card.capeKeys.indexOf(UNDISCLOSED_KEY)===-1 && card.capeKeys.indexOf(NO_CAPE_KEY)===-1){
+    const promises=card.capeKeys.map(function(key){ const cape=CAPES.find(function(x){return x.key===key;}); if(!cape)return Promise.resolve(null); return loadImg(CAPE_FOLDER+cape.file).then(function(img){ return {img,cape}; }); });
+    capeImgs=(await Promise.all(promises)).filter(function(x){return x.img;});
+  }
+
+  const qrImg=await getQrImage();
+  drawFront(ctx,card,PAD*S,PAD*S,W*S,H*S,S,avatarImg,capeImgs,bgImg);
+  drawBack(ctx,card,PAD*S,(PAD+H+GAP)*S,W*S,H*S,S,qrImg,mcLogo,bgImg);
+  return cv;
+}
+
+function drawFront(ctx,card,x,y,w,h,S,avatarImg,capeImgs,bgImg){
+  ctx.save(); roundRect(ctx,x,y,w,h,14*S);
+
+  if (bgImg) {
+      ctx.drawImage(bgImg, x, y, w, h);
+  } else {
+      ctx.fillStyle = '#0066cc'; ctx.fill();
+  }
+
+  ctx.restore();
+
+  ctx.save(); roundRect(ctx,x,y,w,h,14*S); ctx.clip();
+
+  const th=48*S;
+  ctx.fillStyle='rgba(0,0,0,0.4)';
+  ctx.fillRect(x,y,w,th);
+  ctx.fillRect(x,y+h-32*S,w,32*S);
+
+  ctx.textBaseline='middle'; ctx.fillStyle='#fff'; ctx.textAlign='left';
+  ctx.font='600 '+(16*S)+'px "Mojang", "Microsoft YaHei", sans-serif';
+  ctx.fillText('MINECRAFT 档案卡片',x+22*S,y+th/2);
+
+  ctx.textAlign='right'; ctx.font=(15*S)+'px Consolas, Monaco, monospace';
+  ctx.fillStyle='#a6ff00';
+  ctx.fillText(card.cardNo,x+w-22*S,y+th/2);
+
+  ctx.textAlign='center'; ctx.font=(12.5*S)+'px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle='#ffffff';
+  ctx.fillText('本证仅供娱乐 · 不具备任何真实效力 · 与 Mojang Studios 无关',x+w/2,y+h-16*S);
+
+  const pw=140*S, ph=186*S;
+  const px=x+w-26*S-pw, py=y+th+16*S;
+  ctx.save(); roundRect(ctx,px,py,pw,ph,9*S); ctx.clip(); ctx.fillStyle='#fff'; ctx.fillRect(px,py,pw,ph);
+  if(avatarImg&&avatarImg.width){ const sc=Math.max(pw/avatarImg.width,ph/avatarImg.height); const dw=avatarImg.width*sc, dh=avatarImg.height*sc; ctx.drawImage(avatarImg,px+(pw-dw)/2,py+(ph-dh)/2,dw,dh); }
+  else { ctx.fillStyle='#9aa6b4'; ctx.textAlign='center'; ctx.font=(14*S)+'px "Microsoft YaHei", sans-serif'; ctx.fillText('暂无',px+pw/2,py+ph/2-14*S); ctx.fillText('头像',px+pw/2,py+ph/2+14*S); }
+  ctx.restore();
+  ctx.strokeStyle='rgba(255,255,255,0.8)'; ctx.lineWidth=2*S; roundRect(ctx,px,py,pw,ph,9*S); ctx.stroke();
+
+  const rows=[
+    ['姓　名', card.name, null],
+    ['皮肤模型', card.modelName, null],
+    ['披　风', '', 'cape'],
+    ['签发日期', cnDate(card.date), null],
+    ['证件编号', card.cardNo, 'mono'],
+    ['UUID', card.uuid, 'mono']
+  ];
+  const rowH=42*S, bodyTop=y+th, bodyH=h-th-32*S;
+  const startY=bodyTop+(bodyH-rows.length*rowH)/2;
+  const x0=x+26*S;
+
+  rows.forEach(function(r,i){
+    const cy=startY+i*rowH+rowH/2;
+    ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillStyle='rgba(255,255,255,0.7)';
+    ctx.font=(16*S)+'px "Microsoft YaHei", sans-serif';
+    ctx.fillText(r[0],x0,cy);
+    const vx=x0+96*S;
+
+    if(r[2]==='cape'){
+      if(card.capeKeys.indexOf(UNDISCLOSED_KEY)!==-1 || card.capeKeys.indexOf(NO_CAPE_KEY)!==-1){
+        ctx.fillStyle='#ffffff'; ctx.font='700 '+(19*S)+'px "Microsoft YaHei", sans-serif';
+        ctx.fillText(capeDisplayText(card.capeKeys),vx,cy);
+      }
+      else if(!capeImgs.length){
+        ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.font=(16*S)+'px "Microsoft YaHei", sans-serif';
+        ctx.fillText('未选择',vx,cy);
+      }
+      else {
+        let ix=vx;
+        capeImgs.forEach(function(item){
+          if(!item.img)return;
+          try { ctx.drawImage(item.img, 0, 0, 10, 16, ix, cy - 20*S, 25*S, 40*S); } catch(e){}
+          ix += 30*S;
+        });
+      }
+      return;
+    }
+
+    ctx.fillStyle='#ffffff';
+    if(r[2]==='mono') ctx.font='600 '+(15*S)+'px Consolas, Monaco, monospace';
+    else ctx.font='700 '+(19*S)+'px "Microsoft YaHei", sans-serif';
+    const maxW=px-18*S-vx;
+    ctx.fillText(fitText(ctx,r[1],maxW),vx,cy);
+  });
+
+  ctx.restore();
+}
+
+function drawBack(ctx,card,x,y,w,h,S,qrImg,mcLogo,bgImg){
+  ctx.save(); roundRect(ctx,x,y,w,h,14*S);
+
+  if(bgImg){
+    try{ ctx.drawImage(bgImg, x, y, w, h); }
+    catch(e){ ctx.fillStyle='#0b2340'; ctx.fill(); }
+  } else {
+    const bg=ctx.createLinearGradient(x,y,x+w,y+h);
+    bg.addColorStop(0,'#0066cc'); bg.addColorStop(1,'#004c99');
+    ctx.fillStyle=bg; ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.save(); roundRect(ctx,x,y,w,h,14*S); ctx.clip();
+
+  ctx.globalAlpha = 0.05; ctx.fillStyle = '#ffffff';
+  for (let i = 0; i < 24; i++) {
+    ctx.save();
+    ctx.translate(x + i * 34 * S, y);
+    ctx.rotate(-Math.PI / 6);
+    ctx.fillRect(0, -h * 0.5, 13 * S, h * 2);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+
+  if (mcLogo && mcLogo.width) {
+    const maxW = 480 * S, maxH = 220 * S;
+    const sc = Math.min(maxW / mcLogo.width, maxH / mcLogo.height);
+    const dw = mcLogo.width * sc, dh = mcLogo.height * sc;
+    const areaTop = y + 20 * S;
+    const areaBottom = y + h - 168 * S;
+    const dx = x + (w - dw) / 2;
+    const dy = areaTop + (areaBottom - areaTop - dh) / 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.42)';
+    ctx.shadowBlur = 22 * S;
+    ctx.shadowOffsetY = 6 * S;
+    try { ctx.drawImage(mcLogo, dx, dy, dw, dh); } catch(e){}
+    ctx.restore();
+  }
+
+  const notes = [
+    '本证由玩家自行制作，仅供娱乐，不具备任何真实效力。',
+    '本证与 Mojang Studios、Microsoft 及其关联公司无关，未获其认可或授权。',
+    'Minecraft 为 Mojang Studios 的商标。'
+  ];
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255,255,255,.95)';
+  ctx.font = (12 * S) + 'px "Microsoft YaHei", sans-serif';
+  const lh = 21 * S;
+  const nx = x + 26 * S;
+  let ny = y + h - 36 * S - (notes.length - 1) * lh;
+  notes.forEach(function(t){ ctx.fillText(t, nx, ny); ny += lh; });
+
+  if (qrImg) {
+    const qs = 84 * S;
+    const qx = x + w - 20 * S - qs;
+    const qy = y + h - 16 * S - qs;
+    ctx.save(); roundRect(ctx, qx, qy, qs, qs, 8 * S); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+    const inner = qs - 10 * S;
+    try { ctx.drawImage(qrImg, qx + 5 * S, qy + 5 * S, inner, inner); } catch(e){}
+  }
+
+  ctx.restore();
+}
+
+document.getElementById('dlBtn').addEventListener('click',async function(){
+  if(!lastCard)return;
+  const btn=this, old=btn.textContent; btn.disabled=true; btn.textContent='生成中…';
+  try{
+    const cv=await buildExportCanvas(lastCard);
+    const blob=await new Promise(function(resolve,reject){ try{cv.toBlob(function(b){ if(b)resolve(b); else reject(new Error('画布导出失败')); },'image/png'); }catch(e){reject(e);} });
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='Minecraft身份证_'+lastCard.cardNo+'.png';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(url);},5000);
+  }catch(e){ console.error(e); alert('图片生成失败：'+(e&&e.message?e.message:e)); }
+  finally{ btn.disabled=false; btn.textContent=old; }
+});
+
+/* ============================================================
+ *  12. 打印
+ * ============================================================ */
+document.getElementById('printBtn').addEventListener('click',function(){
+  if(!lastCard)return;
+  const area=document.getElementById('printArea'); area.innerHTML='';
+  const src=document.getElementById('idCard');
+  const clone=src.cloneNode(true);
+  clone.removeAttribute('id'); clone.classList.remove('flipped'); clone.style.transform='none';
+  clone.querySelectorAll('[id]').forEach(function(el){ el.removeAttribute('id'); });
+
+  const origImg=src.querySelector('.id-photo img');
+  const cloneImg=clone.querySelector('.id-photo img');
+  const clonePh=clone.querySelector('.photo-ph');
+  if(origImg&&cloneImg&&origImg.classList.contains('show')){
+    cloneImg.src=origImg.src; cloneImg.classList.add('show'); if(clonePh) clonePh.style.display='none';
+  }else{
+    if(cloneImg){ cloneImg.removeAttribute('src'); cloneImg.classList.remove('show'); }
+    if(clonePh) clonePh.style.display='block';
+  }
+
+  const cloneFront = clone.querySelector('.id-front');
+  const cloneBack = clone.querySelector('.id-back');
+  if(lastCard.bgImage){
+    if(cloneFront) cloneFront.style.backgroundImage = `url(${lastCard.bgImage})`;
+    if(cloneBack) cloneBack.style.backgroundImage = `url(${lastCard.bgImage})`;
+  }
+
+  area.appendChild(clone);
+  const imgs=Array.prototype.slice.call(area.querySelectorAll('img'));
+  Promise.all(imgs.map(function(im){ return new Promise(function(res){ if(im.complete)return res(); im.addEventListener('load',res,{once:true}); im.addEventListener('error',res,{once:true}); setTimeout(res,1200); }); })).then(function(){ setTimeout(function(){ window.print(); },120); });
+});
+
+window.addEventListener('afterprint',function(){ document.getElementById('printArea').innerHTML=''; });
+
+/* ============================================================
+ *  13. 回车快速生成
+ * ============================================================ */
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;
+  if(!cropModal.classList.contains('hidden'))return;
+  if(!document.getElementById('modal').classList.contains('hidden'))return;
+  const tag=(e.target.tagName||'').toLowerCase();
+  if(tag==='button'||tag==='a')return;
+  if(e.target && e.target.id === 'lookupName') return;
+  e.preventDefault();
+  document.getElementById('genBtn').click();
+});
+</script>
+</body>
+</html>
